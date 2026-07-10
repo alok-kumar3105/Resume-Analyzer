@@ -1,0 +1,72 @@
+.upload-container {
+  max-width: 600px;
+  margin: 40px auto;
+}
+
+.upload-subtitle {
+  color: #666;
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.file-upload-area {
+  margin-bottom: 24px;
+}
+
+.file-input {
+  display: none;
+}
+
+.file-label {
+  display: block;
+  border: 3px dashed #ddd;
+  border-radius: 12px;
+  padding: 40px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: #f9f9f9;
+}
+
+.file-label:hover {
+  border-color: #667eea;
+  background: #f0f0ff;
+}
+
+.file-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #666;
+}
+
+.file-placeholder svg {
+  color: #999;
+}
+
+.file-placeholder span {
+  font-size: 0.9rem;
+  color: #999;
+}
+
+.file-selected {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  color: #333;
+}
+
+.file-selected svg {
+  color: #667eea;
+}
+
+.file-name {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.file-size {
+  color: #666;
+  font-size: 0.9rem;
+}
