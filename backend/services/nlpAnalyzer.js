@@ -1,5 +1,4 @@
 const natural = require('natural');
-const nlp = require('compromise');
 
 // Common skill keywords database
 const SKILL_KEYWORDS = {
@@ -37,82 +36,29 @@ const SKILL_KEYWORDS = {
 // Job role requirements database
 const JOB_ROLES = {
   'Software Developer': {
-    skills: ['javascript', 'python', 'java', 'react', 'node.js', 'git', 'sql', 'rest api'],
-    weight: 1.0
+    skills: ['javascript', 'python', 'java', 'react', 'node.js', 'git', 'sql', 'rest api']
   },
   'Full Stack Developer': {
-    skills: ['javascript', 'react', 'node.js', 'express', 'mongodb', 'sql', 'html', 'css', 'git'],
-    weight: 1.0
+    skills: ['javascript', 'react', 'node.js', 'express', 'mongodb', 'sql', 'html', 'css', 'git']
   },
   'Frontend Developer': {
-    skills: ['javascript', 'react', 'html', 'css', 'vue', 'angular', 'typescript', 'git'],
-    weight: 1.0
+    skills: ['javascript', 'react', 'html', 'css', 'vue', 'angular', 'typescript', 'git']
   },
   'Backend Developer': {
-    skills: ['node.js', 'python', 'java', 'sql', 'mongodb', 'rest api', 'microservices', 'git'],
-    weight: 1.0
+    skills: ['node.js', 'python', 'java', 'sql', 'mongodb', 'rest api', 'microservices', 'git']
   },
   'Data Scientist': {
-    skills: ['python', 'machine learning', 'data science', 'pandas', 'numpy', 'sql', 'statistics'],
-    weight: 1.0
+    skills: ['python', 'machine learning', 'data science', 'pandas', 'numpy', 'sql', 'statistics']
   },
   'ML Engineer': {
-    skills: ['python', 'machine learning', 'deep learning', 'tensorflow', 'pytorch', 'nlp', 'ai'],
-    weight: 1.0
+    skills: ['python', 'machine learning', 'deep learning', 'tensorflow', 'pytorch', 'nlp', 'ai']
   },
   'DevOps Engineer': {
-    skills: ['aws', 'docker', 'kubernetes', 'ci/cd', 'jenkins', 'terraform', 'linux', 'git'],
-    weight: 1.0
+    skills: ['aws', 'docker', 'kubernetes', 'ci/cd', 'jenkins', 'terraform', 'linux', 'git']
   },
   'Data Analyst': {
-    skills: ['python', 'sql', 'excel', 'data analysis', 'statistics', 'tableau', 'pandas'],
-    weight: 1.0
+    skills: ['python', 'sql', 'excel', 'data analysis', 'statistics', 'tableau', 'pandas']
   }
-};
-
-const STRUCTURED_EXTRACTION_PROMPT = `You are a resume information extraction engine.
-Return ONLY valid JSON. Do not include markdown fences, explanations, comments, or extra text.
-The JSON object must match this exact schema:
-{
-  "work_experience": [
-    {
-      "company": "string",
-      "role": "string",
-      "duration": "string",
-      "description": ["string"]
-    }
-  ],
-  "education": [
-    {
-      "institution": "string",
-      "degree": "string",
-      "duration": "string",
-      "score": "string"
-    }
-  ]
-}
-Use empty strings for unknown scalar values and empty arrays when a section is absent.`;
-
-const createStructuredExtractionPrompt = (resumeText) => (
-  `${STRUCTURED_EXTRACTION_PROMPT}\n\nResume text:\n${resumeText}`
-);
-
-const stripJsonMarkdown = (response) => {
-  if (typeof response !== 'string') {
-    return JSON.stringify(response || {});
-  }
-
-  let cleaned = response.trim();
-  cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-
-  const firstBrace = cleaned.indexOf('{');
-  const lastBrace = cleaned.lastIndexOf('}');
-
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
-  }
-
-  return cleaned;
 };
 
 const toCleanString = (value) => {
@@ -120,7 +66,11 @@ const toCleanString = (value) => {
     return '';
   }
 
-  return String(value).replace(/\s+/g, ' ').trim();
+  return String(value)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .trim();
 };
 
 const splitDescription = (value) => {
@@ -130,38 +80,6 @@ const splitDescription = (value) => {
     .flatMap(item => toCleanString(item).split(/\s*(?:\n|[-*]\s+|\.\s+(?=[A-Z]))\s*/))
     .map(item => item.replace(/^[-*\s]+/, '').trim())
     .filter(Boolean);
-};
-
-const normalizeStructuredExtraction = (data = {}) => ({
-  work_experience: (data.work_experience || data.experience || [])
-    .filter(Boolean)
-    .map(item => ({
-      company: toCleanString(item.company),
-      role: toCleanString(item.role || item.position || item.title),
-      duration: toCleanString(item.duration || item.year || item.period),
-      description: splitDescription(item.description || item.responsibilities || item.summary),
-    }))
-    .filter(item => item.company || item.role || item.duration || item.description.length > 0),
-  education: (data.education || [])
-    .filter(Boolean)
-    .map(item => ({
-      institution: toCleanString(item.institution || item.school || item.university || item.college),
-      degree: toCleanString(item.degree || item.qualification || item.field),
-      duration: toCleanString(item.duration || item.year || item.period),
-      score: toCleanString(item.score || item.gpa || item.cgpa || item.percentage),
-    }))
-    .filter(item => item.institution || item.degree || item.duration || item.score),
-});
-
-const parseStructuredExtractionResponse = (llmResponse) => {
-  try {
-    const parsed = JSON.parse(stripJsonMarkdown(llmResponse));
-    return normalizeStructuredExtraction(parsed);
-  } catch (error) {
-    const parseError = new Error(`Structured extraction JSON parse failed: ${error.message}`);
-    parseError.code = 'STRUCTURED_EXTRACTION_PARSE_ERROR';
-    throw parseError;
-  }
 };
 
 /**
@@ -174,7 +92,8 @@ const extractSkills = (text) => {
   // Extract all skill categories
   Object.values(SKILL_KEYWORDS).forEach(category => {
     category.forEach(skill => {
-      const regex = new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+      const escapedSkill = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(^|[^a-z0-9])${escapedSkill}(?=$|[^a-z0-9])`, 'i');
       if (regex.test(lowerText)) {
         skills.add(skill);
       }
@@ -466,17 +385,13 @@ const checkSections = (text) => {
 const analyzeResume = (text) => {
   try {
     const skills = extractSkills(text);
-    const structuredExtraction = parseStructuredExtractionResponse(JSON.stringify({
-      work_experience: extractExperience(text),
-      education: extractEducation(text),
-    }));
     const keywords = extractKeywords(text);
     const sections = checkSections(text);
 
     const analysis = {
       skills,
-      work_experience: structuredExtraction.work_experience,
-      education: structuredExtraction.education,
+      work_experience: extractExperience(text),
+      education: extractEducation(text),
       keywords,
       sections,
       qualityScore: 0, // Will be calculated below
@@ -497,10 +412,6 @@ module.exports = {
   extractExperience,
   extractEducation,
   extractKeywords,
-  createStructuredExtractionPrompt,
-  parseStructuredExtractionResponse,
-  stripJsonMarkdown,
-  normalizeStructuredExtraction,
   calculateQualityScore,
   JOB_ROLES,
   SKILL_KEYWORDS,

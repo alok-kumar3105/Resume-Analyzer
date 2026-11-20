@@ -98,7 +98,7 @@ const ResumeUpload = () => {
               className="btn btn-primary btn-block"
               disabled={!file || uploading}
             >
-              {uploading ? 'Uploading...' : 'Upload & Analyze'}
+              {uploading ? 'Uploading...' : 'Upload Resume'}
             </button>
           </form>
         </div>

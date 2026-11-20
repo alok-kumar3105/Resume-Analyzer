@@ -1,5 +1,6 @@
 const Resume = require('../models/Resume');
-const { analyzeResume } = require('../services/nlpAnalyzer');
+const mongoose = require('mongoose');
+const { analyzeResume, JOB_ROLES } = require('../services/nlpAnalyzer');
 const { getJobRecommendations, getGapAnalysis } = require('../services/jobMatcher');
 
 // @desc    Analyze resume
@@ -7,6 +8,10 @@ const { getJobRecommendations, getGapAnalysis } = require('../services/jobMatche
 // @access  Private
 const analyzeResumeById = async (req, res) => {
   try {
+    if (!mongoose.isObjectIdOrHexString(req.params.resumeId)) {
+      return res.status(400).json({ message: 'Invalid resume ID' });
+    }
+
     const resume = await Resume.findById(req.params.resumeId);
 
     if (!resume) {
@@ -54,15 +59,7 @@ const analyzeResumeById = async (req, res) => {
     });
   } catch (error) {
     console.error('Analysis error:', error);
-
-    if (error.code === 'STRUCTURED_EXTRACTION_PARSE_ERROR') {
-      return res.status(422).json({
-        message: 'The AI returned an unreadable resume analysis. Please try again.',
-        error: error.message,
-      });
-    }
-
-    res.status(500).json({ message: 'Error analyzing resume', error: error.message });
+    res.status(500).json({ message: 'Error analyzing resume' });
   }
 };
 
@@ -71,6 +68,10 @@ const analyzeResumeById = async (req, res) => {
 // @access  Private
 const getRecommendations = async (req, res) => {
   try {
+    if (!mongoose.isObjectIdOrHexString(req.params.resumeId)) {
+      return res.status(400).json({ message: 'Invalid resume ID' });
+    }
+
     const resume = await Resume.findById(req.params.resumeId);
 
     if (!resume) {
@@ -108,7 +109,7 @@ const getRecommendations = async (req, res) => {
     });
   } catch (error) {
     console.error('Get recommendations error:', error);
-    res.status(500).json({ message: 'Error fetching recommendations', error: error.message });
+    res.status(500).json({ message: 'Error fetching recommendations' });
   }
 };
 
@@ -118,6 +119,10 @@ const getRecommendations = async (req, res) => {
 const getGapAnalysisForRole = async (req, res) => {
   try {
     const { resumeId, jobRole } = req.params;
+
+    if (!mongoose.isObjectIdOrHexString(resumeId)) {
+      return res.status(400).json({ message: 'Invalid resume ID' });
+    }
 
     const resume = await Resume.findById(resumeId);
 
@@ -134,12 +139,16 @@ const getGapAnalysisForRole = async (req, res) => {
       return res.status(400).json({ message: 'Resume not analyzed yet. Please analyze the resume first.' });
     }
 
-    const gapAnalysis = getGapAnalysis(resume.analysis, decodeURIComponent(jobRole));
+    if (!JOB_ROLES[jobRole]) {
+      return res.status(404).json({ message: 'Job role not found' });
+    }
+
+    const gapAnalysis = getGapAnalysis(resume.analysis, jobRole);
 
     res.json(gapAnalysis);
   } catch (error) {
     console.error('Gap analysis error:', error);
-    res.status(500).json({ message: 'Error performing gap analysis', error: error.message });
+    res.status(500).json({ message: 'Error performing gap analysis' });
   }
 };
 

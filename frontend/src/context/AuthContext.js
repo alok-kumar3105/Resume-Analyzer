@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useState, useEffect } from 'react';
 import axios from 'axios';
 
 export const AuthContext = createContext();
@@ -8,27 +8,43 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem('token'));
 
-  // Set default axios header
-  useEffect(() => {
-    if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      fetchUser();
-    } else {
-      setLoading(false);
-    }
-  }, [token]);
-
-  const fetchUser = async () => {
+  const fetchUser = useCallback(async (isCurrent) => {
     try {
       const response = await axios.get('/api/auth/me');
-      setUser(response.data);
+      if (isCurrent()) {
+        setUser(response.data);
+      }
     } catch (error) {
       console.error('Error fetching user:', error);
-      logout();
+      if (isCurrent()) {
+        localStorage.removeItem('token');
+        setToken(null);
+        setUser(null);
+        delete axios.defaults.headers.common['Authorization'];
+      }
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    if (token) {
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      setLoading(true);
+      fetchUser(() => active);
+    } else {
+      setLoading(false);
+      setUser(null);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [token, fetchUser]);
 
   const login = async (email, password) => {
     try {

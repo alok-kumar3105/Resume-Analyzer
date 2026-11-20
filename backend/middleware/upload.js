@@ -14,15 +14,22 @@ const storage = multer.diskStorage({
 
 // File filter
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = /pdf|docx/;
-  const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-  const mimetype = allowedTypes.test(file.mimetype);
+  const fileType = path.extname(file.originalname).toLowerCase();
+  const allowedMimeTypes = {
+    '.pdf': ['application/pdf', 'application/octet-stream'],
+    '.docx': [
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/octet-stream',
+    ],
+  };
 
-  if (mimetype && extname) {
+  if (allowedMimeTypes[fileType]?.includes(file.mimetype)) {
     return cb(null, true);
-  } else {
-    cb(new Error('Only PDF and DOCX files are allowed'));
   }
+
+  const error = new Error('Only PDF and DOCX files are allowed');
+  error.status = 400;
+  cb(error);
 };
 
 // Configure multer

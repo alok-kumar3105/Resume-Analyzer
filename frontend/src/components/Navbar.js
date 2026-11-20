@@ -17,7 +17,7 @@ const Navbar = () => {
       <div className="navbar-container">
         <Link to="/dashboard" className="navbar-brand">
           <span className="brand-icon">📄</span>
-          AI Resume Analyzer
+          Resume Analyzer
         </Link>
         <div className="navbar-menu">
           {user ? (

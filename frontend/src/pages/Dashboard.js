@@ -63,7 +63,7 @@ const Dashboard = () => {
         <div className="empty-state">
           <FiFileText size={64} />
           <h2>No Resumes Yet</h2>
-          <p>Upload your first resume to get started with AI-powered analysis</p>
+          <p>Upload your first resume to extract skills and compare your profile with job roles.</p>
           <Link to="/upload" className="btn btn-primary">
             Upload Resume
           </Link>
@@ -82,7 +82,7 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              {resume.analysis && resume.analysis.qualityScore > 0 ? (
+              {resume.analyzedAt ? (
                 <div className="resume-score">
                   <div className="score-circle">
                     <span>{resume.analysis.qualityScore}</span>

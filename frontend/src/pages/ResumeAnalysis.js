@@ -57,34 +57,51 @@ const ResumeAnalysis = () => {
   const [analysisError, setAnalysisError] = useState('');
 
   useEffect(() => {
-    fetchResume();
-  }, [resumeId]);
+    let active = true;
+    setLoading(true);
 
-  const fetchResume = async () => {
-    try {
-      const response = await axios.get(`/api/resume/${resumeId}`);
-      setResume(response.data);
+    const loadResume = async () => {
+      try {
+        const response = await axios.get(`/api/resume/${resumeId}`);
+        if (!active) {
+          return;
+        }
 
-      if (response.data.analysis && response.data.analysis.qualityScore > 0) {
-        setAnalysis(response.data.analysis);
-        fetchRecommendations();
+        setResume(response.data);
+        setAnalysis(response.data.analyzedAt ? response.data.analysis : null);
+        setRecommendations([]);
+
+        if (response.data.analyzedAt) {
+          try {
+            const recommendationResponse = await axios.get(
+              `/api/analysis/recommendations/${resumeId}`
+            );
+            if (active) {
+              setRecommendations(recommendationResponse.data.recommendations || []);
+            }
+          } catch (error) {
+            console.error('Error fetching recommendations:', error);
+          }
+        }
+      } catch (error) {
+        if (active) {
+          toast.error('Error fetching resume');
+          console.error(error);
+          setResume(null);
+          setAnalysis(null);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      toast.error('Error fetching resume');
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
 
-  const fetchRecommendations = async () => {
-    try {
-      const response = await axios.get(`/api/analysis/recommendations/${resumeId}`);
-      setRecommendations(response.data.recommendations || []);
-    } catch (error) {
-      console.error('Error fetching recommendations:', error);
-    }
-  };
+    loadResume();
+    return () => {
+      active = false;
+    };
+  }, [resumeId]);
 
   const handleAnalyze = async () => {
     setAnalyzing(true);
@@ -92,7 +109,7 @@ const ResumeAnalysis = () => {
     try {
       const response = await axios.post(`/api/analysis/analyze/${resumeId}`);
       if (!response.data?.analysis) {
-        setAnalysisError('The AI did not return a usable analysis. Please try again.');
+        setAnalysisError('The server did not return a usable analysis. Please try again.');
         return;
       }
 
@@ -133,10 +150,6 @@ const ResumeAnalysis = () => {
   const qualityScore = analysis?.qualityScore || 0;
   const skills = analysis?.skills || [];
   const sections = analysis?.sections || {};
-  const hasEmptyAnalysis = analysis &&
-    skills.length === 0 &&
-    qualityScore === 0;
-
   // Chart data for quality score
   const qualityChartData = {
     labels: ['Score', 'Remaining'],
@@ -185,7 +198,7 @@ const ResumeAnalysis = () => {
           ) : (
             <div className="not-analyzed">
               <h2>Resume Not Analyzed</h2>
-              <p>Click the "Analyze Resume" button to get AI-powered insights</p>
+              <p>Analyze your resume to extract skills, sections, and matching job roles.</p>
               {analysisError && <div className="analysis-error">{analysisError}</div>}
               <button onClick={handleAnalyze} className="btn btn-primary" disabled={analyzing}>
                 <FiRefreshCw /> Start Analysis
@@ -196,12 +209,6 @@ const ResumeAnalysis = () => {
       ) : (
         <>
           {analysisError && <div className="analysis-error">{analysisError}</div>}
-          {hasEmptyAnalysis && (
-            <div className="analysis-error">
-              The AI response did not include usable structured resume data. Please try analyzing again.
-            </div>
-          )}
-
           {/* Quality Score Section */}
           <div className="card">
             <h2>Resume Quality Score</h2>

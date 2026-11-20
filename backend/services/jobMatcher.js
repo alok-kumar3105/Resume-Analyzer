@@ -4,36 +4,13 @@ const { JOB_ROLES } = require('./nlpAnalyzer');
  * Calculate match score between resume skills and job requirements
  */
 const calculateMatchScore = (resumeSkills, jobSkills) => {
-  if (!resumeSkills || resumeSkills.length === 0) {
-    return 0;
-  }
+  const resumeSkillsLower = new Set((resumeSkills || []).map(skill => skill.toLowerCase()));
+  const matchedSkills = jobSkills.filter(skill => resumeSkillsLower.has(skill.toLowerCase()));
+  const matchedCount = matchedSkills.length;
 
-  const resumeSkillsLower = resumeSkills.map(skill => skill.toLowerCase());
-  const jobSkillsLower = jobSkills.map(skill => skill.toLowerCase());
-
-  // Count matched skills
-  let matchedCount = 0;
-  const matchedSkills = [];
-
-  jobSkillsLower.forEach(jobSkill => {
-    // Check for exact match
-    if (resumeSkillsLower.includes(jobSkill)) {
-      matchedCount++;
-      matchedSkills.push(jobSkill);
-    } else {
-      // Check for partial match (e.g., "javascript" matches "js")
-      const partialMatch = resumeSkillsLower.find(resumeSkill => {
-        return resumeSkill.includes(jobSkill) || jobSkill.includes(resumeSkill);
-      });
-      if (partialMatch) {
-        matchedCount++;
-        matchedSkills.push(jobSkill);
-      }
-    }
-  });
-
-  // Calculate percentage
-  const matchPercentage = (matchedCount / jobSkills.length) * 100;
+  const matchPercentage = jobSkills.length === 0
+    ? 0
+    : (matchedCount / jobSkills.length) * 100;
 
   return {
     matchPercentage: Math.round(matchPercentage),
@@ -47,24 +24,8 @@ const calculateMatchScore = (resumeSkills, jobSkills) => {
  * Find missing skills for a job role
  */
 const findMissingSkills = (resumeSkills, jobSkills) => {
-  const resumeSkillsLower = resumeSkills.map(skill => skill.toLowerCase());
-  const missingSkills = [];
-
-  jobSkills.forEach(jobSkill => {
-    const jobSkillLower = jobSkill.toLowerCase();
-    const hasSkill = resumeSkillsLower.some(resumeSkill => {
-      const resumeSkillLower = resumeSkill.toLowerCase();
-      return resumeSkillLower === jobSkillLower ||
-        resumeSkillLower.includes(jobSkillLower) ||
-        jobSkillLower.includes(resumeSkillLower);
-    });
-
-    if (!hasSkill) {
-      missingSkills.push(jobSkill);
-    }
-  });
-
-  return missingSkills;
+  const resumeSkillsLower = new Set(resumeSkills.map(skill => skill.toLowerCase()));
+  return jobSkills.filter(skill => !resumeSkillsLower.has(skill.toLowerCase()));
 };
 
 /**
